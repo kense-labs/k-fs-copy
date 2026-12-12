@@ -28,13 +28,17 @@ fn leaf(src: const u8[:], dst: const u8[:], size: i64) -> bool {
     if !write_file(dst, "") || !chmod(dst, 384) { return false; }
     var count = 0; var data = str(""); var ok = true;
     let opened = with_read_file(src) {
-        loop {
+        while count < size {
             data.clear();
-            let n = it(data, 262144);
-            if n == 0 { break; }
-            if n < 0 || n > size - count || !append_file(dst, data) { ok = false; break; }
-            count += n;
+            let wanted = min(262144, size - count);
+            while data.len < wanted {
+                let n = it(data, wanted - data.len);
+                if n <= 0 { ok = false; break; }
+            }
+            if !ok || !append_file(dst, data) { ok = false; break; }
+            count += data.len;
         }
+        if ok && it(data, 1) != 0 { ok = false; }
     };
     return opened && ok && count == size && stat_size(dst, false) == size;
 }
