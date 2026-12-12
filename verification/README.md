@@ -1,19 +1,19 @@
 # 有限域契约验证
 
-- 实现提交 `dfe24ac39f0ca481de634ca83cecff34209f6f5f`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
-- [端到端程序](../tests/e2e.k) 通过。验证范围为对可信目录内的普通单文件做增量复制，内容一致时不改写，否则调用 K 标准库原子写入。拒绝链接、路径越界和超过调用预算或 64 MiB 的源文件。按内容整体替换，不复制所有权、时间及扩展属性，未处理并发替换、断电或中途强杀。
-- [独立判据及枚举](model.k) 生成 150 个观察值，期望为真的有 78 个，为假的有 72 个。
-- 输入边界为五种源内容和六种目标状态、五档预算，包含相同长度不同内容、目标缺失、空文件及二进制。每步读取双方核对结果、跳过和失败隔离。端到端另测非 root 权限拒绝、链接、无改写时间戳和清理。
-- 契约文件 SHA-256 为 `22a59e05a9d33de978a48612817ad6e59ae1180241f419bd412b94c00030990e`。
+- 实现提交 `a596fc519ce317e152ca504fc12cc34162c0f011`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
+- [端到端程序](../tests/e2e.k) 通过。验证范围为对可信目录内的普通单文件做增量复制，内容一致时不改写，否则调用 K 标准库原子写入。拒绝链接、路径越界和超过调用预算或 64 MiB 的源文件。按内容整体替换，不复制所有权、时间及扩展属性，未处理并发替换、断电或中途强杀。 新增 copy_tree，在可信目录内流式复制静止目录到全新目标，按需仅复制离线 member/snap/db，保留普通权限与秒级修改时间。拒绝链接，限制项数、深度及总字节。文件名不含换行。不处理多写入者、所有权、特殊权限和断电持久性。
+- [独立判据及枚举](model.k) 生成 342 个观察值，期望为真的有 105 个，为假的有 237 个。
+- 输入边界为五种源内容和六种目标状态、五档预算，包含相同长度不同内容、目标缺失、空文件及二进制。每步读取双方核对结果、跳过和失败隔离。端到端另测非 root 权限拒绝、链接、无改写时间戳和清理。 另测 192 个目录复制组合，枚举两种模式、四种数据库状态、四档字节、三档条目和两种深度。核对目标、收据、失败清理与源内容。两组范围 341 和 342。
+- 契约文件 SHA-256 为 `7767065046ec40f6593b8adc268f45d6693537526d55f09a470849a1e3e30376`。
 
 ## 结果
 
 ```text
-states: 299 generated, 150 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=149 Evaluate=149
+states: 683 generated, 342 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=341 Evaluate=341
 VERDICT: PASS
-states: 301 generated, 151 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=150 Evaluate=150
+states: 685 generated, 343 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=342 Evaluate=342
 VERDICT: PASS
 ```
 
@@ -21,7 +21,7 @@ TLC 穷举前 N−1 和全部 N 个观察值。每个编号由 K 测试程序的
 
 ## 反例
 
-在临时副本把 `size > limit` 改为 `size >= limit` 后，第 1 号观察值出现反例。预期 1，实际 0，后置条件 0。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
+在临时副本把 `size > limits.bytes - r.bytes` 改为 `size > limits.bytes` 后，第 209 号观察值出现反例。预期 0，实际 1，后置条件 1。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
 
 ## 复核
 
